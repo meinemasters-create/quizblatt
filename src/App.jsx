@@ -289,6 +289,20 @@ function Toast({ message, type = 'info', onDone }) {
   );
 }
 
+// ─── COMPONENT: Umschalter zwischen Quizzen und Klassen-Duell ────────────────
+function Bereiche({ screen, onNavigate }) {
+  const aktiv = screen === 'duell' ? 'duell' : 'account';
+  return (
+    <nav className="bereiche" aria-label="Bereich wechseln">
+      <div>
+        {[['account', 'Meine Quizze'], ['duell', 'Klassen-Duelle']].map(([ziel, text]) => (
+          <button key={ziel} aria-current={aktiv === ziel ? 'page' : undefined} onClick={() => onNavigate(ziel)}>{text}</button>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
 // ─── COMPONENT: UserBar (persistent top-right account button) ────────────────
 function UserBar({ user, onNavigate }) {
   if (!user) return null;
@@ -3014,8 +3028,11 @@ export default function App() {
   // Ziel nach der Anmeldung, z. B. 'duell'. Jede andere Navigation verwirft es.
   const [nachAnmeldung, setNachAnmeldung] = useState(null);
 
+  const [besuch, setBesuch] = useState(0); // neu bei jeder Navigation: „Klassen-Duelle“ führt auch von innen zur Übersicht
+
   const navigate = (to, data = null) => {
     setNachAnmeldung(null);
+    setBesuch(n => n + 1);
     if (data) {
       quizRef.current = { ...quizRef.current, ...data };
     }
@@ -3107,7 +3124,7 @@ export default function App() {
           />
         );
       case 'duell':
-        return <DuellLehrer supabase={supabase} user={user} onNavigate={navigate} onAnmelden={() => { navigate('account'); setNachAnmeldung('duell'); }} showToast={showToast} />;
+        return <DuellLehrer key={besuch} supabase={supabase} user={user} onNavigate={navigate} onAnmelden={() => { navigate('account'); setNachAnmeldung('duell'); }} showToast={showToast} />;
       case 'duellSchueler':
         return <DuellSchueler onNavigate={navigate} showToast={showToast} />;
       case 'impressum':
@@ -3171,6 +3188,20 @@ export default function App() {
           .solo-pin { font-size: 38px !important; letter-spacing: 6px !important; }
         }
 
+        /* Umschalter Quizze / Klassen-Duell */
+        .bereiche { padding: 12px 16px 0; background: ${C.navy}; }
+        .bereiche > div { max-width: 720px; margin: 0 auto; display: flex; gap: 4px; }
+        .bereiche button {
+          min-height: 44px; padding: 8px 12px; background: none; border: none;
+          border-bottom: 3px solid transparent; color: ${C.muted}; cursor: pointer;
+          font: 600 15px 'Space Grotesk', system-ui, sans-serif; white-space: nowrap;
+        }
+        .bereiche button:hover { color: ${C.chalk}; }
+        .bereiche button[aria-current] { color: ${C.chalk}; border-bottom-color: ${C.indigo}; }
+        .bereiche button:focus-visible { outline: 3px solid ${C.amber}; outline-offset: -3px; }
+        @media (max-width: 360px) { .bereiche { padding-left: 6px; } .bereiche button { padding: 8px 8px; font-size: 14px; } }
+        @media print { .bereiche { display: none; } }
+
         /* UserBar: smaller on phone */
         @media (max-width: 400px) {
           .userbar-label { display: none; }
@@ -3182,6 +3213,7 @@ export default function App() {
           .mode-icon { width: 38px !important; height: 38px !important; }
         }
       `}</style>
+      {user && ['account', 'generate', 'duell'].includes(screen) && <Bereiche screen={screen} onNavigate={navigate} />}
       {renderScreen()}
       {/* Persistent account button — shown on all screens when logged in, except on account screen itself */}
       {screen !== 'account' && screen !== 'play' && screen !== 'duellSchueler' && (
