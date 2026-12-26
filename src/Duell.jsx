@@ -223,7 +223,7 @@ const ENTWURF = 'quizblatt_duell_entwurf';
 const leer = () => ({ subject: '', grade: '', topic: '', names: ['', ''], sizes: [25, 25], n: 5, time: 0, manuell: false, start: werktagAb(heuteBerlin()), qs: [] });
 const ausDuell = (D, qs) => ({ subject: D.subject, grade: D.grade, topic: D.topic, names: [...D.names], sizes: [...D.sizes], n: D.n, time: D.time, manuell: D.manuell, start: werktagAb(heuteBerlin()), qs });
 
-export function DuellLehrer({ supabase, user, onNavigate, showToast }) {
+export function DuellLehrer({ supabase, user, onNavigate, onAnmelden, showToast }) {
   const [sicht, setSicht] = useState('liste');  // liste | formular | duell | plakat
   const [liste, setListe] = useState(null);
   const [D, setD] = useState(null);
@@ -256,7 +256,7 @@ export function DuellLehrer({ supabase, user, onNavigate, showToast }) {
       <div><button onClick={() => onNavigate('home')}>Startseite</button></div>
       <div><h1>Klassen-Duell</h1><p className="soft">Zwei Klassen sammeln eine Woche lang Punkte, jede wann es ihr passt.</p></div>
       <section className="stage" style={{ paddingTop: 20 }}><Tauziehen diff={0} /></section>
-      <button className="main big" onClick={() => onNavigate('account')}>Als Lehrkraft anmelden</button>
+      <button className="main big" onClick={onAnmelden}>Als Lehrkraft anmelden</button>
       <p className="soft">Schüler brauchen kein Konto. Sie scannen den QR-Code ihrer Klasse oder <a href="/k" style={{ color: 'inherit' }}>geben den Klassencode ein</a>.</p>
     </main></div>);
 
