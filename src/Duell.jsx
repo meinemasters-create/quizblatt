@@ -350,7 +350,9 @@ function Formular({ art, start, D, supabase, onAbbruch, onSpeichern, showToast }
   const [liest, setLiest] = useState(false);
   const [ki, setKi] = useState(null);
   const [err, setErr] = useState('');
+  const [fragenErr, setFragenErr] = useState(''); // steht bei den Fragen, err unten beim Speichern
   const [busy, setBusy] = useState(false);
+  const [listeAuf, setListeAuf] = useState(false);
   const [offen, setOffen] = useState(-1);
   const [quizze, setQuizze] = useState([]);
   const [drueber, setDrueber] = useState(false);
@@ -364,11 +366,11 @@ function Formular({ art, start, D, supabase, onAbbruch, onSpeichern, showToast }
 
   const stufe = g => setF(x => ({ ...x, grade: g, names: E || art === 'runde' ? x.names : ['a', 'b'].map((b, i) => (!x.names[i] || x.names[i] === x.grade + b ? (/^\d+$/.test(g) ? g + b : '') : x.names[i])) }));
   const dazu = neu => setF(x => { const da = new Set(x.qs.map(q => q.question)); return { ...x, qs: [...x.qs, ...neu.filter(q => frageGueltig(q) && !da.has(q.question) && da.add(q.question)).map(({ question, options, correct, explanation }) => ({ question, options: [...options], correct, explanation: explanation || '' }))] }; });
-  const dateien = async l => { if (!l.length || liest || ki) return; setErr(''); setLiest(true); const r = await leseDateien([...l], mats.length); setMats(m => [...m, ...r.neu]); setErr(r.fehler); setLiest(false); };
+  const dateien = async l => { if (!l.length || liest || ki) return; setFragenErr(''); setLiest(true); const r = await leseDateien([...l], mats.length); setMats(m => [...m, ...r.neu]); setFragenErr(r.fehler); setLiest(false); };
 
   const erstelle = async () => {
-    setErr('');
-    if (!f.subject.trim() || !f.grade.trim()) return setErr('Für KI-Fragen brauche ich zuerst Fach und Klassenstufe.');
+    setFragenErr('');
+    if (!f.subject.trim() || !f.grade.trim()) return setFragenErr('Für KI-Fragen brauche ich zuerst Fach und Klassenstufe.');
     const ersetzen = f.qs.length >= brauche, basis = ersetzen ? [] : f.qs, will = brauche - basis.length, neu = [], B = Math.ceil(will / 5);
     const text = mats.filter(m => m.text).map(m => `### ${m.name}\n${m.text}`).join('\n\n'), bilder = mats.flatMap(m => m.bilder), FENSTER = 30000, JE = 3;
     const da = new Set([...basis, ...(ersetzen ? f.qs : [])].map(q => q.question)), ctl = abbruch.current = new AbortController();
@@ -385,18 +387,21 @@ function Formular({ art, start, D, supabase, onAbbruch, onSpeichern, showToast }
         if (neu.length) set({ qs: [...basis, ...neu] });
         setKi({ hat: neu.length, will });
       }
-      if (neu.length < will) setErr(`Es sind ${neu.length} von ${will} Fragen geworden.${neu.length ? ' Tippe noch einmal, um den Rest zu erstellen.' : ' Vielleicht ist das Material zu kurz.'}`);
+      if (neu.length < will) setFragenErr(`Es sind ${neu.length} von ${will} Fragen geworden.${neu.length ? ' Tippe noch einmal, um den Rest zu erstellen.' : ' Vielleicht ist das Material zu kurz.'}`);
       else showToast('Fertig. Bitte prüfe die Fragen kurz.', 'success');
-    } catch (e) { if (e.name !== 'AbortError') setErr(`${e.message} Bitte versuche es noch einmal.${neu.length ? ` ${neu.length} fertige Fragen sind schon da.` : ''}`); }
+    } catch (e) { if (e.name !== 'AbortError') setFragenErr(`${e.message} Bitte versuche es noch einmal.${neu.length ? ` ${neu.length} fertige Fragen sind schon da.` : ''}`); }
     setKi(null);
   };
   const speichern = async () => {
     const bad = f.qs.findIndex(q => !frageGueltig(q));
-    if (bad >= 0) { setOffen(bad); return setErr(`Frage ${bad + 1} ist noch nicht vollständig: Sie braucht einen Text und vier verschiedene Antworten.`); }
+    if (bad >= 0) { setListeAuf(true); setOffen(bad); return setErr(`Frage ${bad + 1} ist noch nicht vollständig: Sie braucht einen Text und vier verschiedene Antworten.`); }
     setErr(''); setBusy(true);
     try { await onSpeichern(f); if (art === 'neu') try { localStorage.removeItem(ENTWURF); } catch { /* egal */ } } catch (e) { setErr(e.message); setBusy(false); }
   };
   const plan = spielplan(f.start || heuteBerlin());
+  const mitFragen = !E || restTage > 0;
+  const themaFeld = <div><label htmlFor="kd-thema">Thema <span className="soft">(für passende KI-Fragen)</span></label><input id="kd-thema" maxLength={120} value={f.topic} onChange={e => set({ topic: e.target.value })} placeholder="z. B. das Thema der nächsten Arbeit" /></div>;
+  const zahlFeld = <div><div className="val"><label htmlFor="kd-n">Fragen pro Quiz</label><output>{f.n}</output></div><input type="range" id="kd-n" min={MIN_FRAGEN} max={MAX_FRAGEN} value={f.n} disabled={!!ki} onChange={e => set({ n: +e.target.value })} /></div>;
 
   return (
     <div className="kd"><main>
@@ -406,11 +411,30 @@ function Formular({ art, start, D, supabase, onAbbruch, onSpeichern, showToast }
       <section className="card">
         <div><label htmlFor="kd-fach">Fach</label><input id="kd-fach" maxLength={40} value={f.subject} onChange={e => set({ subject: e.target.value })} placeholder="Fach eintippen oder auswählen" /><div className="chips">{FAECHER.map(s => <button key={s} aria-pressed={f.subject === s} onClick={() => set({ subject: s })}>{s}</button>)}</div></div>
         <div><label htmlFor="kd-stufe">Klassenstufe</label><input id="kd-stufe" maxLength={30} value={f.grade} onChange={e => stufe(e.target.value)} placeholder="z. B. 8, Q1 oder Berufsschule" /><div className="chips">{STUFEN.map(s => <button key={s} aria-pressed={f.grade === s} onClick={() => stufe(s)}>{s}</button>)}</div></div>
-        <div><label htmlFor="kd-thema">Thema <span className="soft">(für passende KI-Fragen)</span></label><input id="kd-thema" maxLength={120} value={f.topic} onChange={e => set({ topic: e.target.value })} placeholder="z. B. das Thema der nächsten Arbeit" /></div>
+        {!mitFragen && themaFeld}
       </section>
-      <section className="card"><h2>Das tägliche Quiz</h2>
-        <div className="two"><div><div className="val"><label htmlFor="kd-n">Fragen pro Quiz</label><output>{f.n}</output></div><input type="range" id="kd-n" min={MIN_FRAGEN} max={MAX_FRAGEN} value={f.n} disabled={!!ki} onChange={e => set({ n: +e.target.value })} /></div>
-          <div><div className="val"><label htmlFor="kd-t">Zeitlimit pro Quiz</label><output>{minuten(f.time)}</output></div><input type="range" id="kd-t" min={0} max={MAX_MINUTEN} value={f.time} onChange={e => set({ time: +e.target.value })} /></div></div>
+      {mitFragen && <section className="card"><h2>Fragen: {f.qs.length} von {brauche}</h2>
+        {themaFeld}
+        <div className={`drop${drueber ? ' over' : ''}`} onDragOver={e => { e.preventDefault(); setDrueber(true); }} onDragLeave={() => setDrueber(false)} onDrop={e => { e.preventDefault(); setDrueber(false); dateien(e.dataTransfer.files); }}>
+          <div><h3>Eigenes Material</h3><p className="soft">Lade PDF-Dateien oder Fotos hoch, zum Beispiel ein Arbeitsblatt. Die KI stellt ihre Fragen dann nur daraus. Bitte nichts mit Namen oder Gesichtern von Schülern.</p></div>
+          {mats.map((m, i) => <div className="file" key={i}><span><strong>{m.name}</strong><br /><small>{m.info}</small></span><button disabled={!!ki} onClick={() => setMats(x => x.filter((_, j) => j !== i))}>Entfernen</button></div>)}
+          {liest ? <p role="status">Datei wird gelesen …</p> : <div><label className="up">PDF oder Fotos auswählen<input type="file" multiple accept="application/pdf,image/*" disabled={!!ki} onChange={e => { dateien(e.target.files); }} /></label></div>}
+        </div>
+        {zahlFeld}
+        <p className="soft">{E ? `Für ${restTage === 1 ? 'den verbleibenden Tag' : `die ${restTage} verbleibenden Tage`} je ${f.n}. Schon gespielte Fragen stehen hier nicht mehr.` : `Für fünf Tage je ${f.n}, das Finale eingeschlossen.`} Sind es weniger, wiederholen sich Fragen.</p>
+        {fragenErr && <p className="err" role="alert">{fragenErr}</p>}
+        {ki ? <><div className="prog"><i style={{ width: `${Math.max(6, (ki.hat / ki.will) * 100)}%` }} /></div><div className="row"><span role="status">Die KI schreibt Fragen, {ki.hat} von {ki.will} fertig.</span><button onClick={() => abbruch.current.abort()}>Abbrechen</button></div></>
+          : <div className="row"><button className="main" disabled={liest} onClick={erstelle}>{f.qs.length >= brauche ? 'Durch neue KI-Fragen ersetzen' : mats.length ? 'Fragen aus dem Material erstellen' : 'Fragen mit KI erstellen'}</button>
+            <button onClick={() => { set({ qs: [...f.qs, { question: '', options: ['', '', '', ''], correct: 0, explanation: '' }] }); setListeAuf(true); setOffen(f.qs.length); }}>Eigene Frage</button><button onClick={() => dazu(BEISPIELE)}>Beispielfragen laden</button>{f.qs.length > 0 && <button className="quiet" onClick={() => set({ qs: [] })}>Alle entfernen</button>}</div>}
+        {quizze.length > 0 && !ki && <div><label htmlFor="kd-quiz">Oder ein gespeichertes Quiz übernehmen</label><select id="kd-quiz" value="" onChange={e => { const q = quizze.find(x => String(x.id) === e.target.value); if (q) { dazu(q.questions); showToast(`Fragen aus „${q.title}“ übernommen`, 'success'); } }}><option value="">Quiz auswählen</option>{quizze.map(q => <option key={q.id} value={q.id}>{q.title} ({q.questions.length} Fragen)</option>)}</select></div>}
+        {f.qs.length > 0 && <div><button aria-expanded={listeAuf} onClick={() => setListeAuf(x => !x)}>{listeAuf ? 'Fragen einklappen' : `${f.qs.length === 1 ? 'Eine Frage' : `${f.qs.length} Fragen`} ansehen und bearbeiten`}</button></div>}
+        {listeAuf && f.qs.map((q, i) => <details className="q" key={i} open={offen === i} onToggle={e => { if (e.currentTarget.open) setOffen(i); else if (offen === i) setOffen(-1); }}><summary>{i + 1}. {q.question || 'Neue Frage'}</summary>{offen === i && <div>
+          <label htmlFor="kd-q">Frage</label><textarea id="kd-q" maxLength={500} value={q.question} onChange={e => frage(i, { question: e.target.value })} /><span>Antworten, die richtige ist markiert</span>
+          {q.options.map((o, j) => <div className="opt" key={j}><input type="radio" name="kd-r" aria-label={`Antwort ${j + 1} ist richtig`} checked={q.correct === j} onChange={() => frage(i, { correct: j })} /><input aria-label={`Antwort ${j + 1}`} maxLength={250} value={o} onChange={e => frage(i, { options: q.options.map((x, k) => (k === j ? e.target.value : x)) })} /></div>)}
+          <label htmlFor="kd-e">Erklärung</label><input id="kd-e" maxLength={600} value={q.explanation} onChange={e => frage(i, { explanation: e.target.value })} /><div><button onClick={() => { setOffen(-1); set({ qs: f.qs.filter((_, j) => j !== i) }); }}>Frage löschen</button></div></div>}</details>)}
+      </section>}
+      <section className="card"><h2>Zeitlimit und Ablauf</h2>
+        <div className="two">{!mitFragen && zahlFeld}<div><div className="val"><label htmlFor="kd-t">Zeitlimit pro Quiz</label><output>{minuten(f.time)}</output></div><input type="range" id="kd-t" min={0} max={MAX_MINUTEN} value={f.time} onChange={e => set({ time: +e.target.value })} /></div></div>
         <p className="soft">{E ? (restTage ? 'Änderungen gelten ab dem nächsten Spieltag. Bereits geöffnete Tage bleiben gleich, damit die Wertung fair ist.' : 'In dieser Runde öffnet kein neuer Tag mehr. Fragenzahl und Zeitlimit kannst du für die nächste Runde einstellen.') : 'Gilt für jeden Tag und für das Finale. Läuft die Zeit ab, zählen offene Fragen als falsch.'}</p>
         {!E && <><div><label htmlFor="kd-start">Starttag</label><input id="kd-start" type="date" min={heuteBerlin()} value={f.start} disabled={f.manuell} onChange={e => set({ start: e.target.value })} style={{ maxWidth: 220 }} /></div>
           {!f.manuell && <p className="soft">Gespielt wird von Montag bis Freitag: {plan.slice(0, FINALE).map(t => datum(t, { weekday: 'short', day: 'numeric', month: 'numeric' })).join(', ')}, Finale am {datum(plan[FINALE], { weekday: 'long', day: 'numeric', month: 'numeric' })}. Das Ergebnis steht am {datum(plan[TAGE], { weekday: 'long', day: 'numeric', month: 'numeric' })} fest.</p>}
@@ -419,22 +443,6 @@ function Formular({ art, start, D, supabase, onAbbruch, onSpeichern, showToast }
       <section className="two">{[0, 1].map(c => <div className="card" key={c}><h2 className={c ? 'cb' : 'ca'}>{c ? 'Zweite' : 'Erste'} Klasse</h2>
         <div><label htmlFor={`kd-n${c}`}>Name</label><input id={`kd-n${c}`} maxLength={16} value={f.names[c]} onChange={e => set({ names: f.names.map((x, i) => (i === c ? e.target.value : x)) })} placeholder={c ? 'z. B. 8b' : 'z. B. 8a'} /></div>
         <div><label htmlFor={`kd-s${c}`}>Anzahl Schüler</label><input id={`kd-s${c}`} type="number" inputMode="numeric" min={1} max={60} value={f.sizes[c] || ''} onChange={e => set({ sizes: f.sizes.map((x, i) => (i === c ? +e.target.value : x)) })} /></div></div>)}</section>
-      {(!E || restTage > 0) && <section className="card"><h2>Fragen: {f.qs.length} von {brauche}</h2>
-        <p className="soft">{E ? `Für ${restTage === 1 ? 'den verbleibenden Tag' : `die ${restTage} verbleibenden Tage`} je ${f.n}. Schon gespielte Fragen stehen hier nicht mehr.` : `Für fünf Tage je ${f.n}, das Finale eingeschlossen.`} Sind es weniger, wiederholen sich Fragen.</p>
-        <div className={`drop${drueber ? ' over' : ''}`} onDragOver={e => { e.preventDefault(); setDrueber(true); }} onDragLeave={() => setDrueber(false)} onDrop={e => { e.preventDefault(); setDrueber(false); dateien(e.dataTransfer.files); }}>
-          <div><h3>Eigenes Material</h3><p className="soft">Lade PDF-Dateien oder Fotos hoch, zum Beispiel ein Arbeitsblatt. Die KI stellt ihre Fragen dann nur daraus. Bitte nichts mit Namen oder Gesichtern von Schülern.</p></div>
-          {mats.map((m, i) => <div className="file" key={i}><span><strong>{m.name}</strong><br /><small>{m.info}</small></span><button disabled={!!ki} onClick={() => setMats(x => x.filter((_, j) => j !== i))}>Entfernen</button></div>)}
-          {liest ? <p role="status">Datei wird gelesen …</p> : <div><label className="up">PDF oder Fotos auswählen<input type="file" multiple accept="application/pdf,image/*" disabled={!!ki} onChange={e => { dateien(e.target.files); }} /></label></div>}
-        </div>
-        {ki ? <><div className="prog"><i style={{ width: `${Math.max(6, (ki.hat / ki.will) * 100)}%` }} /></div><div className="row"><span role="status">Die KI schreibt Fragen, {ki.hat} von {ki.will} fertig.</span><button onClick={() => abbruch.current.abort()}>Abbrechen</button></div></>
-          : <div className="row"><button className="main" disabled={liest} onClick={erstelle}>{f.qs.length >= brauche ? 'Durch neue KI-Fragen ersetzen' : mats.length ? 'Fragen aus dem Material erstellen' : 'Fragen mit KI erstellen'}</button>
-            <button onClick={() => { set({ qs: [...f.qs, { question: '', options: ['', '', '', ''], correct: 0, explanation: '' }] }); setOffen(f.qs.length); }}>Eigene Frage</button><button onClick={() => dazu(BEISPIELE)}>Beispielfragen laden</button>{f.qs.length > 0 && <button className="quiet" onClick={() => set({ qs: [] })}>Alle entfernen</button>}</div>}
-        {quizze.length > 0 && !ki && <div><label htmlFor="kd-quiz">Oder ein gespeichertes Quiz übernehmen</label><select id="kd-quiz" value="" onChange={e => { const q = quizze.find(x => String(x.id) === e.target.value); if (q) { dazu(q.questions); showToast(`Fragen aus „${q.title}“ übernommen`, 'success'); } }}><option value="">Quiz auswählen</option>{quizze.map(q => <option key={q.id} value={q.id}>{q.title} ({q.questions.length} Fragen)</option>)}</select></div>}
-        {f.qs.map((q, i) => <details className="q" key={i} open={offen === i} onToggle={e => { if (e.currentTarget.open) setOffen(i); else if (offen === i) setOffen(-1); }}><summary>{i + 1}. {q.question || 'Neue Frage'}</summary>{offen === i && <div>
-          <label htmlFor="kd-q">Frage</label><textarea id="kd-q" maxLength={500} value={q.question} onChange={e => frage(i, { question: e.target.value })} /><span>Antworten, die richtige ist markiert</span>
-          {q.options.map((o, j) => <div className="opt" key={j}><input type="radio" name="kd-r" aria-label={`Antwort ${j + 1} ist richtig`} checked={q.correct === j} onChange={() => frage(i, { correct: j })} /><input aria-label={`Antwort ${j + 1}`} maxLength={250} value={o} onChange={e => frage(i, { options: q.options.map((x, k) => (k === j ? e.target.value : x)) })} /></div>)}
-          <label htmlFor="kd-e">Erklärung</label><input id="kd-e" maxLength={600} value={q.explanation} onChange={e => frage(i, { explanation: e.target.value })} /><div><button onClick={() => { setOffen(-1); set({ qs: f.qs.filter((_, j) => j !== i) }); }}>Frage löschen</button></div></div>}</details>)}
-      </section>}
       {err && <p className="err" role="alert">{err}</p>}
       <div className="row"><button className={E ? 'main' : 'gold big'} disabled={busy || !!ki || liest} onClick={speichern}>{busy ? 'Wird gespeichert …' : E ? 'Speichern' : art === 'runde' ? 'Neue Runde starten' : 'Als Klassen-Duell starten'}</button>{E && <button onClick={onAbbruch}>Abbrechen</button>}</div>
     </main></div>);
