@@ -2322,7 +2322,7 @@ function QuizPlayScreen({ questions: questionsProp, mode: modeProp, opts: optsPr
 }
 
 // ─── SCREEN: Account ──────────────────────────────────────────────────────────
-function AccountScreen({ onNavigate, user, setUser, showToast }) {
+function AccountScreen({ onNavigate, onAngemeldet, user, setUser, showToast }) {
   const [mode, setMode] = useState('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -2359,6 +2359,7 @@ function AccountScreen({ onNavigate, user, setUser, showToast }) {
       if (result.error) throw result.error;
       setUser(result.data.user);
       showToast(mode === 'login' ? 'Angemeldet!' : 'Konto erstellt!', 'success');
+      if (result.data.session) onAngemeldet();
     } catch (e) { setError(e.message); }
     finally { setLoading(false); }
   };
@@ -3010,7 +3011,11 @@ export default function App() {
     setToast({ message, type, id: Date.now() });
   };
 
+  // Ziel nach der Anmeldung, z. B. 'duell'. Jede andere Navigation verwirft es.
+  const nachAnmeldung = useRef(null);
+
   const navigate = (to, data = null) => {
+    nachAnmeldung.current = null;
     if (data) {
       quizRef.current = { ...quizRef.current, ...data };
     }
@@ -3094,13 +3099,14 @@ export default function App() {
         return (
           <AccountScreen
             onNavigate={navigate}
+            onAngemeldet={() => { if (nachAnmeldung.current) navigate(nachAnmeldung.current); }}
             user={user}
             setUser={setUser}
             showToast={showToast}
           />
         );
       case 'duell':
-        return <DuellLehrer supabase={supabase} user={user} onNavigate={navigate} showToast={showToast} />;
+        return <DuellLehrer supabase={supabase} user={user} onNavigate={navigate} onAnmelden={() => { navigate('account'); nachAnmeldung.current = 'duell'; }} showToast={showToast} />;
       case 'duellSchueler':
         return <DuellSchueler onNavigate={navigate} showToast={showToast} />;
       case 'impressum':
