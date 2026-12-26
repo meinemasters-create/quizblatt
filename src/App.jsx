@@ -2322,7 +2322,7 @@ function QuizPlayScreen({ questions: questionsProp, mode: modeProp, opts: optsPr
 }
 
 // ─── SCREEN: Account ──────────────────────────────────────────────────────────
-function AccountScreen({ onNavigate, onAngemeldet, user, setUser, showToast }) {
+function AccountScreen({ onNavigate, onAngemeldet, fuerDuell, user, setUser, showToast }) {
   const [mode, setMode] = useState('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -2365,7 +2365,7 @@ function AccountScreen({ onNavigate, onAngemeldet, user, setUser, showToast }) {
   };
 
   const handleLogout = async () => {
-    await supabase?.auth.signOut();
+    await supabase?.auth.signOut({ scope: 'local' }); // andere Geräte bleiben angemeldet
     setUser(null);
   };
 
@@ -2413,8 +2413,8 @@ function AccountScreen({ onNavigate, onAngemeldet, user, setUser, showToast }) {
           </h1>
           <p style={{ color: C.muted, fontSize: 15, marginBottom: 36 }}>
             {mode === 'login'
-              ? 'Meld dich an, um deine gespeicherten Quizze zu sehen.'
-              : 'Erstelle ein kostenloses Konto und speichere deine Quizze.'}
+              ? (fuerDuell ? 'Meld dich an, um ein Klassen-Duell zu erstellen.' : 'Meld dich an, um deine gespeicherten Quizze zu sehen.')
+              : (fuerDuell ? 'Erstelle ein kostenloses Konto für dein Klassen-Duell.' : 'Erstelle ein kostenloses Konto und speichere deine Quizze.')}
           </p>
 
           <div style={{
@@ -3012,10 +3012,10 @@ export default function App() {
   };
 
   // Ziel nach der Anmeldung, z. B. 'duell'. Jede andere Navigation verwirft es.
-  const nachAnmeldung = useRef(null);
+  const [nachAnmeldung, setNachAnmeldung] = useState(null);
 
   const navigate = (to, data = null) => {
-    nachAnmeldung.current = null;
+    setNachAnmeldung(null);
     if (data) {
       quizRef.current = { ...quizRef.current, ...data };
     }
@@ -3099,14 +3099,15 @@ export default function App() {
         return (
           <AccountScreen
             onNavigate={navigate}
-            onAngemeldet={() => { if (nachAnmeldung.current) navigate(nachAnmeldung.current); }}
+            onAngemeldet={() => { if (nachAnmeldung) navigate(nachAnmeldung); }}
+            fuerDuell={nachAnmeldung === 'duell'}
             user={user}
             setUser={setUser}
             showToast={showToast}
           />
         );
       case 'duell':
-        return <DuellLehrer supabase={supabase} user={user} onNavigate={navigate} onAnmelden={() => { navigate('account'); nachAnmeldung.current = 'duell'; }} showToast={showToast} />;
+        return <DuellLehrer supabase={supabase} user={user} onNavigate={navigate} onAnmelden={() => { navigate('account'); setNachAnmeldung('duell'); }} showToast={showToast} />;
       case 'duellSchueler':
         return <DuellSchueler onNavigate={navigate} showToast={showToast} />;
       case 'impressum':

@@ -223,6 +223,9 @@ const ENTWURF = 'quizblatt_duell_entwurf';
 const leer = () => ({ subject: '', grade: '', topic: '', names: ['', ''], sizes: [25, 25], n: 5, time: 0, manuell: false, start: werktagAb(heuteBerlin()), qs: [] });
 const ausDuell = (D, qs) => ({ subject: D.subject, grade: D.grade, topic: D.topic, names: [...D.names], sizes: [...D.sizes], n: D.n, time: D.time, manuell: D.manuell, start: werktagAb(heuteBerlin()), qs });
 
+// Wer beim Anlegen abgemeldet wurde, kommt nach der Anmeldung zurück ins Formular
+let zurueckInsFormular = false;
+
 export function DuellLehrer({ supabase, user, onNavigate, onAnmelden, showToast }) {
   const [sicht, setSicht] = useState('liste');  // liste | formular | duell | plakat
   const [liste, setListe] = useState(null);
@@ -235,11 +238,37 @@ export function DuellLehrer({ supabase, user, onNavigate, onAnmelden, showToast 
 
   const ruf2 = useCallback(async (a, d) => {
     const { data: { session } } = await supabase.auth.getSession();
-    return ruf('lehrer.' + a, d, session?.access_token);
+    try { return await ruf('lehrer.' + a, d, session?.access_token); }
+    catch (e) {
+      // Sitzung auf dem Server beendet: auch hier abmelden, dann erscheint die Anmeldung
+      if (e.status === 401) await supabase.auth.signOut({ scope: 'local' });
+      throw e;
+    }
   }, [supabase]);
   const zeige = s => { setErr(''); setSicher(''); setSicht(s); nachOben(); };
-  const ladeListe = useCallback(async () => { setListe(null); try { setListe((await ruf2('liste')).duelle); } catch (e) { setErr(e.message); setListe([]); } }, [ruf2]);
-  useEffect(() => { if (user && supabase) ladeListe(); }, [user?.id]);
+  const ladeListe = useCallback(async () => { setListe(null); try { const l = (await ruf2('liste')).duelle; setListe(l); return l; } catch (e) { setErr(e.message); setListe([]); return null; } }, [ruf2]);
+  const neuesDuell = () => {
+    let e = null;
+    try { e = JSON.parse(localStorage.getItem(ENTWURF)); } catch { /* egal */ }
+    const n = { ...leer(), ...e };
+    if (n.start < heuteBerlin()) n.start = leer().start;
+    setD(null); setForm({ art: 'neu', start: n }); zeige('formular');
+  };
+  const warAngemeldet = useRef(false);
+  const sichtJetzt = useRef(sicht);
+  sichtJetzt.current = sicht;
+  useEffect(() => {
+    if (!user || !supabase) return;
+    let weg = false;
+    warAngemeldet.current = true;
+    ladeListe().then(l => {
+      // Ohne eigene Duelle gibt es in der Übersicht nichts zu tun, also gleich zum Formular
+      if (weg || !l) return;
+      if ((!l.length || zurueckInsFormular) && sichtJetzt.current === 'liste') neuesDuell();
+      zurueckInsFormular = false;
+    });
+    return () => { weg = true; };
+  }, [user?.id]);
   const tu = async (fn, ok) => { if (busy) return; setBusy(true); setErr(''); try { await fn(); if (ok) showToast(ok, 'success'); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
   const aktion = (a, d, ok) => tu(async () => setD(await ruf2(a, { id: D.id, ...d })), ok);
   const zweimal = (k, text, fn) => () => { if (sicher !== k) { setSicher(k); showToast(text); } else { setSicher(''); fn(); } };
@@ -256,12 +285,13 @@ export function DuellLehrer({ supabase, user, onNavigate, onAnmelden, showToast 
       <div><button onClick={() => onNavigate('home')}>Startseite</button></div>
       <div><h1>Klassen-Duell</h1><p className="soft">Zwei Klassen sammeln eine Woche lang Punkte, jede wann es ihr passt.</p></div>
       <section className="stage" style={{ paddingTop: 20 }}><Tauziehen diff={0} /></section>
-      <button className="main big" onClick={onAnmelden}>Als Lehrkraft anmelden</button>
+      {warAngemeldet.current && <p className="err" role="alert">Deine Anmeldung ist abgelaufen. Melde dich bitte neu an, danach geht es hier weiter.</p>}
+      <button className="main big" onClick={() => { zurueckInsFormular = sicht === 'formular' && form.art === 'neu'; onAnmelden(); }}>Als Lehrkraft anmelden</button>
       <p className="soft">Schüler brauchen kein Konto. Sie scannen den QR-Code ihrer Klasse oder <a href="/k" style={{ color: 'inherit' }}>geben den Klassencode ein</a>.</p>
     </main></div>);
 
   if (sicht === 'formular') return <Formular key={form.art + (D?.id || '')} {...form} D={D} supabase={supabase} showToast={showToast}
-    onAbbruch={() => { if (D && form.art !== 'neu') zeige('duell'); else { ladeListe(); zeige('liste'); } }}
+    onAbbruch={() => { if (D && form.art !== 'neu') zeige('duell'); else if (!liste?.length) onNavigate('home'); else { ladeListe(); zeige('liste'); } }}
     onSpeichern={async f => { const r = await ruf2({ neu: 'anlegen', aendern: 'aendern', runde: 'neueRunde' }[form.art], { ...f, id: D?.id }); setD(r); zeige('duell'); showToast(form.art === 'aendern' ? 'Gespeichert' : 'Das Duell steht. Zeig jeder Klasse ihren QR-Code.', 'success'); }} />;
 
   if (sicht === 'plakat' && D) return (
@@ -308,7 +338,7 @@ export function DuellLehrer({ supabase, user, onNavigate, onAnmelden, showToast 
       <div><h1>Klassen-Duell</h1><p className="soft">Zwei Klassen sammeln eine Woche lang Punkte, jede wann es ihr passt.</p></div>
       <section className="stage" style={{ paddingTop: 20 }}><Tauziehen diff={0} /></section>
       {err && <p className="err" role="alert">{err}</p>}
-      <button className="main big" onClick={() => { let e = null; try { e = JSON.parse(localStorage.getItem(ENTWURF)); } catch { /* egal */ } const n = { ...leer(), ...e }; if (n.start < heuteBerlin()) n.start = leer().start; setD(null); setForm({ art: 'neu', start: n }); zeige('formular'); }}>Neues Duell erstellen</button>
+      <button className="main big" onClick={neuesDuell}>Neues Duell erstellen</button>
       {liste === null ? <p role="status">Deine Duelle werden geladen …</p> : liste.length > 0 && <section className="card"><h2>Deine Duelle</h2>{liste.map(x => (
         <div className="stu" key={x.id}><strong>{x.names.join(' gegen ')}<br /><small>{thema(x)} · {x.tag < 0 ? `startet am ${datum(x.termine[0], { day: 'numeric', month: 'long' })}` : x.tag > FINALE ? 'beendet' : tagName(x, x.tag)}</small></strong><button disabled={busy} onClick={() => tu(async () => { setD(await ruf2('holen', { id: x.id })); zeige('duell'); })}>Öffnen</button></div>))}</section>}
     </main></div>);
