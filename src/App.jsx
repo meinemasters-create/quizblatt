@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createClient } from '@supabase/supabase-js';
+import { DuellSchueler, DuellLehrer, codeAusPfad } from './Duell.jsx';
 
 // ─── Design Tokens ────────────────────────────────────────────────────────────
 const C = {
@@ -334,8 +335,6 @@ function UserBar({ user, onNavigate }) {
 
 // ─── SCREEN: Home ─────────────────────────────────────────────────────────────
 function HomeScreen({ onNavigate, user }) {
-  const SCHOOL = 'Robert-Schuman-Schule';
-
   const tiles = [
     {
       id: 'join',
@@ -351,6 +350,13 @@ function HomeScreen({ onNavigate, user }) {
       desc: 'Aus PDF, Foto oder Thema ein neues Quiz erstellen',
       color: C.indigo,
     },
+    {
+      id: 'duell',
+      emoji: '🏆',
+      label: 'Klassen-Duell',
+      desc: 'Zwei Klassen sammeln eine Woche lang Punkte, jede wann es ihr passt',
+      color: C.teal,
+    },
   ];
 
   return (
@@ -359,6 +365,7 @@ function HomeScreen({ onNavigate, user }) {
         @media (max-width: 480px) {
           .home-tiles { grid-template-columns: 1fr !important; }
         }
+        .home-tile-wide { grid-column: 1 / -1; }
         .home-tile:hover { transform: translateY(-4px) !important; }
       `}</style>
 
@@ -367,19 +374,6 @@ function HomeScreen({ onNavigate, user }) {
         padding: '52px 24px 0',
         textAlign: 'center',
       }}>
-        {/* School label */}
-        <div style={{
-          fontFamily: "'DM Mono', monospace",
-          fontSize: 12,
-          fontWeight: 500,
-          letterSpacing: '0.18em',
-          color: C.indigo,
-          textTransform: 'uppercase',
-          marginBottom: 18,
-        }}>
-          {SCHOOL}
-        </div>
-
         {/* Main title */}
         <h1 style={{
           fontSize: 'clamp(32px, 6vw, 52px)',
@@ -388,7 +382,7 @@ function HomeScreen({ onNavigate, user }) {
           marginBottom: 16,
           letterSpacing: '-0.02em',
         }}>
-          RSB Quiz<span style={{ color: C.indigo }}>blatt</span> Generator
+          quiz<span style={{ color: C.indigo }}>blatt</span>.de
         </h1>
 
         <p style={{ color: C.muted, fontSize: 17, maxWidth: 420, margin: '0 auto 36px' }}>
@@ -445,7 +439,7 @@ function HomeScreen({ onNavigate, user }) {
         {tiles.map(tile => (
           <button
             key={tile.id}
-            className="home-tile"
+            className={`home-tile${tile.id === 'duell' ? ' home-tile-wide' : ''}`}
             onClick={() => onNavigate(tile.id)}
             style={{
               background: C.mid,
@@ -1739,7 +1733,7 @@ function QuizReadyScreen({ questions: questionsProp, opts: optsProp, onNavigate,
           </div>
 
           <p style={{ color: C.muted, fontSize: 13, marginBottom: 36 }}>
-            quizblatt.netlify.app · PIN eingeben
+            quizblatt.de · PIN eingeben
           </p>
 
           {/* Actions */}
@@ -2868,15 +2862,25 @@ function DatenschutzScreen({ onNavigate }) {
 
           <div style={h2Style}>Welche Daten werden erfasst?</div>
           <p style={pStyle}>
-            <strong style={{ color: C.chalk }}>Bei Nutzung ohne Konto:</strong> Es werden keine personenbezogenen Daten gespeichert. Eingegebene Texte, hochgeladene PDFs und Fotos werden ausschließlich zur KI-Generierung an die Anthropic Claude API übermittelt und nicht dauerhaft gespeichert.
+            <strong style={{ color: C.chalk }}>Bei Nutzung ohne Konto:</strong> Außerhalb des Klassen-Duells (siehe unten) werden keine personenbezogenen Daten gespeichert. Eingegebene Texte, hochgeladene PDFs und Fotos werden ausschließlich zur KI-Generierung an die Anthropic Claude API übermittelt und nicht dauerhaft gespeichert.
           </p>
           <p style={pStyle}>
             <strong style={{ color: C.chalk }}>Bei Registrierung mit Konto:</strong> Es wird lediglich die E-Mail-Adresse sowie ein verschlüsseltes Passwort gespeichert. Zusätzlich werden die vom Nutzer gespeicherten Quizze in der Datenbank abgelegt.
           </p>
 
+          <p style={pStyle}>
+            <strong style={{ color: C.chalk }}>Beim Klassen-Duell, Schüler:</strong> Schüler nehmen ohne Konto, E-Mail-Adresse und Klarnamen teil. Gespeichert werden der aus einer Liste gewählte Spitzname, das gewählte Bildsymbol, die Klasse, der Zeitpunkt des Beitritts, ein zufälliger Schlüssel zur Wiedererkennung des Geräts (als Prüfwert) sowie pro Quiz die Startzeit, die Reihenfolge der Antworten, ob die Antworten richtig waren und welche Joker eingesetzt wurden. Mitschüler sehen die Spitznamen der eigenen Klasse und die Punkte beider Klassen, aber keine Ergebnisse einzelner Schüler. Die Lehrkraft sieht Spitznamen, Klassenpunkte und die am häufigsten falsch beantworteten Fragen.
+          </p>
+          <p style={pStyle}>
+            <strong style={{ color: C.chalk }}>Beim Klassen-Duell, Lehrkräfte:</strong> Gespeichert werden die Einstellungen des Duells (Fach, Klassenstufe, Thema, Klassennamen, Klassengrößen, Termine), die Fragen und die Zuordnung zum Nutzerkonto. Aus hochgeladenen PDFs und Fotos werden Text und verkleinerte Bilder zur Fragenerstellung an Anthropic übermittelt. Die Dateien selbst werden nicht gespeichert.
+          </p>
+
           <div style={h2Style}>Zweck der Datenverarbeitung</div>
           <p style={pStyle}>
             Die E-Mail-Adresse dient ausschließlich der Authentifizierung (Anmeldung) und der Zuordnung gespeicherter Quizze zum jeweiligen Nutzerkonto. Eine Nutzung für Werbezwecke oder eine Weitergabe an Dritte findet nicht statt.
+          </p>
+          <p style={pStyle}>
+            Die Daten des Klassen-Duells dienen ausschließlich dazu, das Spiel durchzuführen: Wiedererkennung der Schüler, Auswertung der Antworten und Berechnung des Klassenpunktestands.
           </p>
 
           <div style={h2Style}>Externe Dienste & Datenübermittlung</div>
@@ -2889,13 +2893,16 @@ function DatenschutzScreen({ onNavigate }) {
             <a href="https://supabase.com/privacy" target="_blank" rel="noopener noreferrer" style={linkStyle}>supabase.com/privacy</a>.
           </p>
           <p style={pStyle}>
-            <strong style={{ color: C.chalk }}>Netlify:</strong> Das Hosting der App erfolgt über Netlify Inc. (USA). Beim Aufruf der Website werden technisch notwendige Zugriffsdaten (IP-Adresse, Zeitstempel) in Server-Logs gespeichert. Weitere Informationen:{' '}
+            <strong style={{ color: C.chalk }}>Netlify:</strong> Das Hosting der App erfolgt über Netlify Inc. (USA). Beim Aufruf der Website werden technisch notwendige Zugriffsdaten (IP-Adresse, Zeitstempel) in Server-Logs gespeichert. Die Daten des Klassen-Duells werden im Speicherdienst Netlify Blobs abgelegt, als Speicherregion ist Frankfurt am Main (EU) eingestellt. Die Verarbeitung kann auch auf Servern in den USA erfolgen. Weitere Informationen:{' '}
             <a href="https://www.netlify.com/privacy/" target="_blank" rel="noopener noreferrer" style={linkStyle}>netlify.com/privacy</a>.
           </p>
 
           <div style={h2Style}>Speicherdauer</div>
           <p style={pStyle}>
             Nutzerdaten (E-Mail, gespeicherte Quizze) werden so lange gespeichert, wie das Konto aktiv ist. Eine Löschung des Kontos kann jederzeit durch Kontaktaufnahme per E-Mail beantragt werden.
+          </p>
+          <p style={pStyle}>
+            Daten eines Klassen-Duells werden gelöscht, sobald die Lehrkraft das Duell löscht, spätestens etwa 12 Monate nach der letzten Änderung durch die Lehrkraft. Beim Start einer neuen Runde verlieren die Antworten der vorherigen Runde ihre Gültigkeit und werden mit dem nächsten Quiz des Schülers überschrieben. Einzelne Schüler kann die Lehrkraft jederzeit entfernen.
           </p>
 
           <div style={h2Style}>Ihre Rechte</div>
@@ -2909,7 +2916,7 @@ function DatenschutzScreen({ onNavigate }) {
 
           <div style={h2Style}>Cookies & Tracking</div>
           <p style={pStyle}>
-            Diese App verwendet keine Tracking-Cookies und kein Web-Analyse-Tool. Es werden lediglich technisch notwendige Daten im Browser-Speicher (sessionStorage) abgelegt, die beim Schließen des Tabs automatisch gelöscht werden.
+            Diese App verwendet keine Tracking-Cookies und kein Web-Analyse-Tool. Es werden lediglich technisch notwendige Daten im Browser-Speicher abgelegt. Quizdaten im sessionStorage werden beim Schließen des Tabs automatisch gelöscht. Im localStorage bleiben die Anmeldung von Lehrkräften und beim Klassen-Duell die Zuordnung des Geräts zu Klasse und Spitzname gespeichert, bis man sich abmeldet oder die Browserdaten löscht.
           </p>
         </div>
       </div>
@@ -2937,7 +2944,7 @@ function deduplicateQuestions(questions) {
 
 // ─── ROOT APP ─────────────────────────────────────────────────────────────────
 export default function App() {
-  const [screen, setScreen] = useState('home');
+  const [screen, setScreen] = useState(codeAusPfad() !== null ? 'duellSchueler' : 'home');
   const [user, setUser] = useState(null);
   const [toast, setToast] = useState(null);
   const quizRef = useRef({ questions: [], mode: null, opts: null });
@@ -3007,7 +3014,7 @@ export default function App() {
     if (data) {
       quizRef.current = { ...quizRef.current, ...data };
     }
-    if (to !== 'play') window.scrollTo(0, 0);
+    if (to !== 'play') { window.scrollTo(0, 0); document.body.scrollTop = 0; }
     setScreen(to);
   };
 
@@ -3092,6 +3099,10 @@ export default function App() {
             showToast={showToast}
           />
         );
+      case 'duell':
+        return <DuellLehrer supabase={supabase} user={user} onNavigate={navigate} showToast={showToast} />;
+      case 'duellSchueler':
+        return <DuellSchueler onNavigate={navigate} showToast={showToast} />;
       case 'impressum':
         return <ImpressumScreen onNavigate={navigate} />;
       case 'datenschutz':
@@ -3166,7 +3177,7 @@ export default function App() {
       `}</style>
       {renderScreen()}
       {/* Persistent account button — shown on all screens when logged in, except on account screen itself */}
-      {screen !== 'account' && screen !== 'play' && (
+      {screen !== 'account' && screen !== 'play' && screen !== 'duellSchueler' && (
         <UserBar user={user} onNavigate={navigate} />
       )}
       {toast && (
