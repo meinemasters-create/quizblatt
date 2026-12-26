@@ -1,6 +1,6 @@
 {
-  "name": "Quizblatt Generator",
-  "short_name": "Quizblatt",
+  "name": "quizblatt.de",
+  "short_name": "quizblatt.de",
   "description": "KI-gestützter Quiz-Generator für Schulen",
   "start_url": "/",
   "display": "standalone",

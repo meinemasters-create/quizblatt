@@ -1,4 +1,4 @@
-# Quizblatt Generator
+# quizblatt.de
 
 KI-gestützter Quiz-Generator für Schulen – powered by Claude AI.
 
@@ -59,6 +59,7 @@ VITE_SUPABASE_ANON_KEY   → Supabase → Settings → API → anon key
 - 🎮 Kahoot-Stil Spielmodus mit Erklärungen
 - 🔗 PIN/QR-Code Teilen für Mehrgeräte-Betrieb
 - 💾 Quizze speichern mit Ordner-System (Supabase Auth)
+- 🏆 Klassen-Duell: zwei Klassen spielen eine Woche lang zeitversetzt gegeneinander (`src/Duell.jsx`, `netlify/functions/duell.mjs`, Daten in Netlify Blobs, keine Supabase-Tabelle nötig)
 - 📱 iPad-optimiert, PWA-installierbar
 - 🌙 Dunkles Navy-Design
 
