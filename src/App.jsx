@@ -281,7 +281,8 @@ function Toast({ message, type = 'info', onDone }) {
       background: C.mid, border: `1px solid ${color}`,
       borderRadius: 12, padding: '12px 20px',
       color: C.chalk, fontSize: 14, fontWeight: 500,
-      zIndex: 2000, maxWidth: 360, textAlign: 'center',
+      zIndex: 2000, width: 'max-content', maxWidth: 'min(360px, calc(100vw - 32px))', textAlign: 'center',
+      pointerEvents: 'none', // Knöpfe darunter bleiben bedienbar
       boxShadow: `0 8px 24px ${color}44`,
     }}>
       {message}
@@ -1179,6 +1180,7 @@ function QuizEditorScreen({ questions: initialQuestions, opts, onNavigate, onDon
               >
                 {/* ── Collapsed header — always visible ── */}
                 <div
+                  className="eq-kopf"
                   onClick={() => setExpandedIdx(isOpen && expandedIdx !== 'all' ? null : idx)}
                   style={{
                     padding: '14px 18px', display: 'flex', gap: 12,
@@ -1200,7 +1202,7 @@ function QuizEditorScreen({ questions: initialQuestions, opts, onNavigate, onDon
                   </div>
 
                   {/* Question text — always shown */}
-                  <p style={{
+                  <p className="langer-text" style={{
                     fontWeight: 600, fontSize: 14, lineHeight: 1.45,
                     color: C.chalk, flex: 1,
                   }}>
@@ -1208,9 +1210,10 @@ function QuizEditorScreen({ questions: initialQuestions, opts, onNavigate, onDon
                   </p>
 
                   {/* Right side: action buttons + chevron */}
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
+                  <div className="eq-aktionen" style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
                     <button
                       className="eq-edit-btn"
+                      aria-label={`Frage ${idx + 1} bearbeiten`}
                       onClick={e => { e.stopPropagation(); openEdit(idx); }}
                       style={{
                         background: `${C.indigo}18`, border: `1px solid ${C.indigo}44`,
@@ -1221,6 +1224,7 @@ function QuizEditorScreen({ questions: initialQuestions, opts, onNavigate, onDon
                     >✎</button>
                     <button
                       className="eq-del-btn"
+                      aria-label={`Frage ${idx + 1} löschen`}
                       onClick={e => { e.stopPropagation(); setDeleteConfirm(idx); }}
                       style={{
                         background: `${C.red}15`, border: `1px solid ${C.red}44`,
@@ -1244,8 +1248,8 @@ function QuizEditorScreen({ questions: initialQuestions, opts, onNavigate, onDon
                 {isOpen && (
                   <div style={{ borderTop: `1px solid ${C.border}` }}>
                     {/* Answer grid 2×2 */}
-                    <div style={{
-                      display: 'grid', gridTemplateColumns: '1fr 1fr',
+                    <div className="answer-grid" style={{
+                      display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
                       gap: 6, padding: '12px 18px',
                     }}>
                       {q.options.map((opt, oi) => (
@@ -1263,7 +1267,7 @@ function QuizEditorScreen({ questions: initialQuestions, opts, onNavigate, onDon
                             fontFamily: "'DM Mono', monospace", fontSize: 10, fontWeight: 700,
                             color: oi === q.correct ? C.green : C.indigo,
                           }}>{LABELS[oi]}</span>
-                          <span style={{
+                          <span className="langer-text" style={{
                             fontSize: 13, lineHeight: 1.4,
                             color: oi === q.correct ? C.green : C.muted,
                             fontWeight: oi === q.correct ? 600 : 400,
@@ -1389,7 +1393,7 @@ function QuizEditorScreen({ questions: initialQuestions, opts, onNavigate, onDon
                         setEditOpts(next);
                       }}
                       style={{
-                        flex: 1, background: C.light, border: `1px solid ${editCorrect === oi ? C.green : C.border}`,
+                        flex: 1, minWidth: 0, background: C.light, border: `1px solid ${editCorrect === oi ? C.green : C.border}`,
                         borderRadius: 8, padding: '8px 12px', color: C.chalk,
                         fontFamily: "'Space Grotesk', sans-serif", fontSize: 13, outline: 'none',
                       }}
@@ -1698,8 +1702,8 @@ function QuizReadyScreen({ questions: questionsProp, opts: optsProp, onNavigate,
           position: 'fixed', inset: 0, zIndex: 500,
           background: C.navy,
           display: 'flex', flexDirection: 'column',
-          alignItems: 'center', justifyContent: 'center',
-          padding: 24,
+          alignItems: 'center', justifyContent: 'safe center',
+          padding: 24, overflowY: 'auto',
         }}>
           {/* Header */}
           <div style={{
@@ -2063,7 +2067,7 @@ function QuizPlayScreen({ questions: questionsProp, mode: modeProp, opts: optsPr
                 }}>
                   {r.correct ? '✓' : '✗'}
                 </div>
-                <div>
+                <div className="langer-text">
                   <p style={{ fontWeight: 600, fontSize: 14, marginBottom: 6, lineHeight: 1.4, color: C.chalk }}>
                     {r.question}
                   </p>
@@ -2083,7 +2087,7 @@ function QuizPlayScreen({ questions: questionsProp, mode: modeProp, opts: optsPr
   return (
     <div style={{ ...css.app, minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <style>{`
-        @media (max-width: 580px) { .opt-grid { grid-template-columns: 1fr !important; } }
+        @media (max-width: 580px) { .opt-grid { grid-template-columns: minmax(0, 1fr) !important; } }
         .opt-btn { transition: border-color 0.18s ease, background 0.18s ease, transform 0.15s ease, box-shadow 0.18s ease; }
         .opt-btn:hover:not(:disabled) {
           transform: translateY(-3px) scale(1.012) !important;
@@ -2106,9 +2110,10 @@ function QuizPlayScreen({ questions: questionsProp, mode: modeProp, opts: optsPr
       }}>
         <button
           onClick={() => setExitModal(true)}
+          aria-label="Quiz verlassen"
           style={{
             background: 'transparent', border: `1px solid ${C.border}`,
-            borderRadius: 8, width: 32, height: 32,
+            borderRadius: 8, width: 44, height: 44, padding: 0,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             cursor: 'pointer', color: C.muted, fontSize: 14, flexShrink: 0,
           }}
@@ -2202,7 +2207,7 @@ function QuizPlayScreen({ questions: questionsProp, mode: modeProp, opts: optsPr
             }}>
               Frage {current + 1}
             </div>
-            <p style={{
+            <p className="langer-text" style={{
               fontSize: 'clamp(16px, 2.5vw, 20px)',
               fontWeight: 700, lineHeight: 1.45, color: C.chalk,
             }}>
@@ -2212,7 +2217,7 @@ function QuizPlayScreen({ questions: questionsProp, mode: modeProp, opts: optsPr
         </div>
 
         {/* Answer grid 2×2 */}
-        <div className="opt-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <div className="opt-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
           {q.shuffledOptions.map((opt, i) => {
             const isSelected = selected === i;
             const isCorrect  = i === q.shuffledCorrect;
@@ -2267,7 +2272,7 @@ function QuizPlayScreen({ questions: questionsProp, mode: modeProp, opts: optsPr
                   {LABELS[i]}
                 </span>
 
-                <span style={{ fontSize: 'clamp(13px, 1.8vw, 15px)', lineHeight: 1.4, flex: 1 }}>
+                <span className="langer-text" style={{ fontSize: 15, lineHeight: 1.4, flex: 1 }}>
                   {opt.text}
                 </span>
 
@@ -2347,6 +2352,7 @@ function AccountScreen({ onNavigate, onAngemeldet, fuerDuell, user, setUser, sho
   const [folders, setFolders] = useState([]);
   const [selectedFolder, setSelectedFolder] = useState(null);
   const [deleting, setDeleting] = useState(null);
+  const [loeschen, setLoeschen] = useState(null); // Quiz, dessen Löschen noch bestätigt werden muss
 
   useEffect(() => { if (user && supabase) loadMyQuizzes(); }, [user]);
 
@@ -2618,6 +2624,7 @@ function AccountScreen({ onNavigate, onAngemeldet, fuerDuell, user, setUser, sho
 
           {/* New quiz CTA */}
           <button
+            className="profil-cta"
             onClick={() => onNavigate('generate')}
             style={{
               background: `linear-gradient(135deg, ${C.indigo}, ${C.purple})`,
@@ -2625,7 +2632,7 @@ function AccountScreen({ onNavigate, onAngemeldet, fuerDuell, user, setUser, sho
               padding: '12px 22px', color: 'white',
               fontFamily: "'Space Grotesk', sans-serif",
               fontWeight: 700, fontSize: 14, cursor: 'pointer',
-              display: 'flex', alignItems: 'center', gap: 8,
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
               whiteSpace: 'nowrap', flexShrink: 0,
             }}
           >
@@ -2728,7 +2735,7 @@ function AccountScreen({ onNavigate, onAngemeldet, fuerDuell, user, setUser, sho
 
                 {/* Info */}
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{
+                  <div className="quiz-titel" style={{
                     fontWeight: 700, fontSize: 15, marginBottom: 4,
                     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                     color: C.chalk,
@@ -2744,7 +2751,7 @@ function AccountScreen({ onNavigate, onAngemeldet, fuerDuell, user, setUser, sho
                 </div>
 
                 {/* Arrow */}
-                <div style={{
+                <div className="quiz-pfeil" style={{
                   fontFamily: "'DM Mono', monospace",
                   color: C.muted, fontSize: 16, flexShrink: 0,
                 }}>→</div>
@@ -2752,7 +2759,7 @@ function AccountScreen({ onNavigate, onAngemeldet, fuerDuell, user, setUser, sho
                 {/* Delete button */}
                 <button
                   className="del-btn"
-                  onClick={e => { e.stopPropagation(); handleDelete(q.id); }}
+                  onClick={e => { e.stopPropagation(); setLoeschen(q); }}
                   disabled={deleting === q.id}
                   style={{
                     position: 'absolute', top: 12, right: 48,
@@ -2769,6 +2776,16 @@ function AccountScreen({ onNavigate, onAngemeldet, fuerDuell, user, setUser, sho
           </div>
         )}
       </div>
+
+      <Modal open={!!loeschen} onClose={() => setLoeschen(null)} title="Quiz löschen?">
+        <p className="langer-text" style={{ color: C.muted, marginBottom: 20, lineHeight: 1.6 }}>
+          „{loeschen?.title}“ wird unwiderruflich gelöscht.
+        </p>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button onClick={() => setLoeschen(null)} style={{ ...css.btn('ghost'), flex: 1 }}>Abbrechen</button>
+          <button onClick={() => { handleDelete(loeschen.id); setLoeschen(null); }} style={{ ...css.btn('danger'), flex: 1 }}>Löschen</button>
+        </div>
+      </Modal>
     </div>
   );
 }
@@ -3158,6 +3175,7 @@ export default function App() {
             bottom: 0 !important;
             left: 0 !important;
             right: 0 !important;
+            max-height: 92dvh; overflow-y: auto;
           }
         }
 
@@ -3168,8 +3186,8 @@ export default function App() {
 
         /* Answer grid: 1 col on small phone */
         @media (max-width: 480px) {
-          .opt-grid { grid-template-columns: 1fr !important; }
-          .answer-grid { grid-template-columns: 1fr !important; }
+          .opt-grid { grid-template-columns: minmax(0, 1fr) !important; }
+          .answer-grid { grid-template-columns: minmax(0, 1fr) !important; }
         }
 
         /* Editor accordion: smaller padding on phone */
@@ -3186,6 +3204,29 @@ export default function App() {
         @media (max-width: 480px) {
           .solo-qr { width: 160px !important; height: 160px !important; }
           .solo-pin { font-size: 38px !important; letter-spacing: 6px !important; }
+        }
+
+        /* Lange deutsche Wörter umbrechen statt abschneiden */
+        .langer-text { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+
+        /* Finger statt Maus: größere Flächen, nichts nur bei Hover sichtbar */
+        @media (hover: none), (pointer: coarse) {
+          button { min-height: 44px; }
+          .eq-edit-btn, .eq-del-btn, .eq-opt-btn { min-width: 44px; }
+          .eq-card .eq-edit-btn, .eq-card .eq-del-btn { opacity: 1 !important; }
+          .del-btn { opacity: 1 !important; position: static !important; flex-shrink: 0; }
+          .quiz-pfeil { display: none; }
+        }
+
+        /* Handy: iPhones zoomen in Felder unter 16px hinein */
+        @media (max-width: 640px) {
+          input:not([inputmode]), select, textarea { font-size: 16px !important; }
+          .eq-kopf { flex-wrap: wrap; }
+          .eq-kopf > p { flex: 1 1 calc(100% - 38px) !important; }
+          .eq-aktionen { margin-left: auto; }
+          .profil-cta { width: 100%; }
+          .quiz-card > div:first-child { display: none !important; } /* Symbol weicht dem Titel */
+          .quiz-titel { white-space: normal !important; overflow-wrap: anywhere; hyphens: auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
         }
 
         /* Umschalter Quizze / Klassen-Duell */

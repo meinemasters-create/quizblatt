@@ -45,3 +45,7 @@
 .kd .err{color:var(--no);font-weight:500}.kd ul{padding-left:20px}.kd li+li{margin-top:6px}
 .kd .manual{background:var(--b);color:#0f1729;border-radius:14px;padding:12px 16px;font-weight:500}.kd .manual button{background:#0f1729;color:#fff;border:0}
 @media(prefers-reduced-motion:reduce){.kd *{transition:none!important}}
+
+/* Lange deutsche Wörter trennen statt abschneiden */
+.kd h1,.kd h2,.kd h3,.kd summary,.kd .ans span,.kd .card p{overflow-wrap:anywhere;hyphens:auto}.kd .poster,.kd .code{hyphens:manual}
+.kd .ans em,.kd .ans u{flex:none}
